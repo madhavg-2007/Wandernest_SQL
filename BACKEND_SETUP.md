@@ -1,69 +1,230 @@
-# WanderNest backend — Step 1 (MongoDB + protected booking API)
 
-This is an additive patch for the existing React/Vite app. Keep your current Home page and existing styles. Do not copy `.env`, `.git`, or `node_modules` from any archive.
+# WanderNest — Backend Setup Guide
 
-## Files in this patch
+## 1. Project Architecture
 
-- `lib/server/db.js`: reused MongoDB connection for Vercel Node functions.
-- `lib/server/firebase.js`: Firebase Admin ID-token verification helper.
-- `lib/server/http.js`: shared API helpers.
-- `api/health.js`: `GET /api/health` checks the database connection.
-- `api/destinations.js`: `GET /api/destinations` reads seeded destinations.
-- `api/hotels.js`: `GET /api/hotels` searches/filter/sorts MongoDB hotel listings.
-- `api/booking.js`: authenticated `GET` lists a user's bookings; authenticated `POST` creates a pending booking using prices read from MongoDB, not a client-supplied price.
-- `src/data/hotels.js`: creates eight sample hotel listings for each destination.
-- `scripts/seed-mongodb.js`: loads local destination/package/hotel sample data into MongoDB.
+WanderNest uses the following architecture:
 
-## 1. Copy files
+React + Vite Frontend → Node.js + Express Backend → MySQL Database
 
-Extract this patch into your existing project root, allowing the listed files to be added. It includes a replacement `src/data/hotels.js` only; keep your existing `src/data/destinations.js` and `src/data/packages.js`.
+The frontend communicates with the Express backend through REST APIs. The backend handles authentication, bookings, payments, travel-related operations and database interactions.
 
-## 2. Install packages
+## 2. Prerequisites
 
-Run from your project root:
+Install the following before starting:
 
-```bash
-npm install mongodb firebase-admin dotenv
-```
+- Node.js (LTS version recommended)
+- npm
+- MySQL Server 8+
+- MySQL Workbench (recommended)
+- Git
 
-## 3. Configure local environment
-
-Copy `.env.example` to `.env`, then fill in the values from your own MongoDB Atlas and Firebase projects. Do not share `.env` or commit it. The Admin service-account private key is server-only and must never be exposed through `VITE_` variables.
-
-In MongoDB Atlas, create a database user and allow network access for development and deployment. Use the narrowest practical access rules; do not leave a production database open to everyone.
-
-In Firebase Console, enable an authentication provider (for example Email/Password) and create a service account for the server-side Admin SDK. Copy only the required values into environment variables.
-
-## 4. Seed the sample catalogue
+Verify installations:
 
 ```bash
-npm run seed:db
+node --version
+npm --version
+mysql --version
 ```
 
-The seed script upserts destinations, packages and sample hotels. It labels its own records with `seedSource: "wandernest-sample"` and removes only obsolete records with that same seed label. It does not erase non-seed records.
+## 3. Install Dependencies
 
-## 5. Test backend locally
-
-Vite alone does not run Vercel `api/` functions. Use Vercel CLI to run the app and functions together:
+Open a terminal in the project root:
 
 ```bash
-npx vercel dev
+npm install
 ```
 
-Then open `http://localhost:3000/api/health`. A successful response includes `"database":"connected"`. If the environment is incomplete, the API returns an error without revealing credentials.
+Install backend dependencies:
 
-Test public catalog endpoints:
+```bash
+cd backend
+npm install
+```
 
-- `http://localhost:3000/api/destinations`
-- `http://localhost:3000/api/hotels?destinationId=5&limit=8`
-- `http://localhost:3000/api/hotels?q=Bali&sort=priceAsc`
+## 4. Environment Configuration
 
-`GET /api/booking` and `POST /api/booking` require `Authorization: Bearer <Firebase ID token>`. The frontend must sign in with Firebase and send `await currentUser.getIdToken()` before using them.
+### Backend environment
 
-## Booking/payment status
+Inside the `backend` folder, create a `.env` file by copying `.env.example`.
 
-The `POST /api/booking` endpoint creates a `pending_payment` booking record. It does not yet create a Razorpay order or confirm that payment was received. That is deliberately the next integration step. Do not treat these sample catalogue listings/prices as real inventory. The tax rate is only an illustrative default and must be confirmed before production.
+Windows PowerShell:
 
-## Deployment notes
+```powershell
+Copy-Item .env.example .env
+```
 
-Configure the same server-side environment variables in Vercel Project Settings before deployment. After adding the files, redeploy. Keep `MONGODB_URI`, `FIREBASE_PRIVATE_KEY`, and all payment secrets as server-side environment variables.
+Configure the values in `backend/.env`:
+
+```env
+PORT=5000
+FRONTEND_ORIGIN=http://localhost:5173
+
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=your_mysql_password
+DB_NAME=wandernest_db
+
+JWT_SECRET=your_long_random_secret
+
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
+
+OSM_CONTACT_EMAIL=
+
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.1-flash-lite
+```
+
+Replace placeholder values with your own local configuration.
+
+Do not share or commit the `.env` file.
+
+### Frontend environment
+
+The root `.env.example` contains the frontend configuration.
+
+Create a root `.env` file and configure:
+
+```env
+VITE_API_URL=http://localhost:5000
+VITE_GOOGLE_MAPS_BROWSER_KEY=your_restricted_google_places_browser_key
+```
+
+Never put backend secrets in frontend environment variables.
+
+## 5. MySQL Database Setup
+
+1. Start the MySQL server.
+2. Open MySQL Workbench.
+3. Connect to your local MySQL instance.
+4. Create or select the database configured in `DB_NAME`.
+5. Inspect the SQL schema at:
+
+```text
+backend/database/schema.sql
+```
+
+6. Execute the schema against the intended project database.
+
+Make sure the database name and credentials in `backend/.env` match your MySQL configuration.
+
+Do not execute seed scripts against an existing database without first checking what data they insert or modify.
+
+## 6. Start the Backend
+
+Open a terminal:
+
+```powershell
+cd backend
+npm run dev
+```
+
+The backend uses port `5000` by default.
+
+Health endpoint:
+
+```text
+http://localhost:5000/api/health
+```
+
+## 7. Start the Frontend
+
+Open a second terminal in the project root:
+
+```bash
+npm run dev
+```
+
+Vite normally starts the frontend at:
+
+```text
+http://localhost:5173
+```
+
+Keep both frontend and backend terminals running during development.
+
+## 8. Backend Test Commands
+
+Run these commands from the `backend` directory:
+
+```bash
+npm run test:auth
+npm run test:auth-api
+npm run test:bookings
+npm run test:integration
+```
+
+Run the complete backend test suite:
+
+```bash
+npm test
+```
+
+Use a separate test database for integration tests. Do not point tests at a database containing important project data.
+
+## 9. API Areas
+
+The Express backend provides API functionality for:
+
+- Authentication
+- Bookings
+- Payments
+- Razorpay webhooks
+- Travel-related operations
+- Document-related operations
+- AI chat
+- Health checks
+
+The API routes are mounted by `backend/server.js`.
+
+## 10. Payments and External Services
+
+- Razorpay credentials must remain on the backend.
+- Configure Razorpay keys only when payment functionality is being tested.
+- Configure the webhook secret separately.
+- Gemini AI functionality requires a valid API key.
+- OpenStreetMap-related functionality may require a contact email.
+- External service failures should be checked independently from MySQL connectivity.
+
+Do not expose payment secrets, JWT secrets or AI API keys in frontend code.
+
+## 11. Important Security Notes
+
+- Never commit `.env` files.
+- Never expose database credentials in frontend code.
+- Use a strong JWT secret.
+- Use a separate database for automated tests.
+- Do not blindly retry payment or refund operations after an uncertain response.
+- Review database changes before running scripts against existing data.
+
+## 12. Troubleshooting
+
+### MySQL connection error
+
+Check:
+- MySQL service is running.
+- DB_HOST and DB_PORT are correct.
+- DB_USER and DB_PASSWORD are correct.
+- The database configured in DB_NAME exists.
+
+### Backend environment error
+
+Check that `backend/.env` exists and contains the required database variables.
+
+### Frontend cannot connect to backend
+
+Check:
+- Backend is running.
+- VITE_API_URL points to the correct backend URL.
+- FRONTEND_ORIGIN matches the frontend origin.
+
+### Port already in use
+
+Stop the process using the port or configure another available port.
+
+---
+
+**Development architecture:** React + Vite, Node.js, Express.js and MySQL.

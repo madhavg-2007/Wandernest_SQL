@@ -1,5 +1,13 @@
 
 require("dotenv").config();
+process.env.NODE_ENV = "test";
+
+if (process.env.DB_NAME !== "wandernest_test") {
+  throw new Error(
+    `Auth API tests blocked: expected database "wandernest_test", ` +
+    `but received "${process.env.DB_NAME}".`
+  );
+}
 
 const express = require("express");
 const { pool } = require("../config/database");

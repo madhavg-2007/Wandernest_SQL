@@ -7,15 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
-    "seed:db": "node scripts/seed-mongodb.js"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@google/genai": "^2.18.0",
     "@reduxjs/toolkit": "^2.13.0",
     "dotenv": "^16.6.1",
-    "firebase-admin": "^13.10.0",
-    "mongodb": "^6.21.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-icons": "^5.7.0",

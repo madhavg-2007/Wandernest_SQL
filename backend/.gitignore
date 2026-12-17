@@ -1,2 +1,6 @@
 node_modules/
 .env
+# Environment backup and temporary files
+.env.backup
+*.backup
+*.before-*

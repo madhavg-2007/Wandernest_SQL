@@ -33,10 +33,10 @@ async function api(path, options = {}) {
     }
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok || !data.success) {
-    throw new Error(data.message || 'Request failed');
+    throw new Error(data.message || `Request failed (${response.status})`);
   }
 
   return data;
@@ -521,6 +521,11 @@ export default function Travel() {
             );
           }
         }
+      });
+
+      checkout.on('payment.failed', (result) => {
+        setBusy(false);
+        setCheckoutMessage(result.error?.description || 'Payment failed. You can retry from Travel Bookings.');
       });
 
       checkout.open();

@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS destination_places (
 
 CREATE TABLE IF NOT EXISTS packages (
   package_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  source_id INT NULL,
   destination_id BIGINT UNSIGNED NOT NULL,
   package_name VARCHAR(150) NOT NULL,
   price_label VARCHAR(80) NOT NULL DEFAULT '',
@@ -58,10 +59,47 @@ CREATE TABLE IF NOT EXISTS packages (
   duration VARCHAR(80) NOT NULL DEFAULT '',
   description TEXT NULL,
   PRIMARY KEY (package_id),
+  UNIQUE KEY uq_packages_source_id (source_id),
   KEY idx_packages_destination (destination_id),
   CONSTRAINT fk_packages_destination
     FOREIGN KEY (destination_id) REFERENCES destinations(destination_id)
     ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS package_hotels (
+  package_hotel_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  package_id BIGINT UNSIGNED NOT NULL,
+  hotel_name VARCHAR(180) NOT NULL,
+  display_order INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (package_hotel_id),
+  UNIQUE KEY uq_package_hotel (package_id, hotel_name),
+  CONSTRAINT fk_package_hotels_package
+    FOREIGN KEY (package_id) REFERENCES packages(package_id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS package_places (
+  package_place_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  package_id BIGINT UNSIGNED NOT NULL,
+  place_name VARCHAR(180) NOT NULL,
+  display_order INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (package_place_id),
+  UNIQUE KEY uq_package_place (package_id, place_name),
+  CONSTRAINT fk_package_places_package
+    FOREIGN KEY (package_id) REFERENCES packages(package_id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS package_inclusions (
+  inclusion_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  package_id BIGINT UNSIGNED NOT NULL,
+  inclusion_text VARCHAR(255) NOT NULL,
+  display_order INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (inclusion_id),
+  UNIQUE KEY uq_package_inclusion (package_id, inclusion_text),
+  CONSTRAINT fk_package_inclusions_package
+    FOREIGN KEY (package_id) REFERENCES packages(package_id)
+    ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS hotels (
@@ -170,6 +208,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   KEY idx_bookings_user_created (user_id, created_at),
   KEY idx_bookings_status (status),
   KEY idx_bookings_payment_status (payment_status),
+  KEY idx_bookings_razorpay_order (razorpay_order_id),
+  KEY idx_bookings_razorpay_payment (razorpay_payment_id),
+  KEY idx_bookings_razorpay_refund (razorpay_refund_id),
   CONSTRAINT chk_booking_dates CHECK (check_out > check_in),
   CONSTRAINT chk_booking_rooms CHECK (rooms BETWEEN 1 AND 5),
   CONSTRAINT chk_booking_adults CHECK (adults BETWEEN 1 AND 8),
@@ -247,6 +288,10 @@ CREATE TABLE IF NOT EXISTS travel_bookings (
   UNIQUE KEY uq_travel_bookings_reference (reference),
   KEY idx_travel_user_created (user_id, created_at),
   KEY idx_travel_status (status),
+  KEY idx_travel_payment_status (payment_status),
+  KEY idx_travel_razorpay_order (razorpay_order_id),
+  KEY idx_travel_razorpay_payment (razorpay_payment_id),
+  KEY idx_travel_razorpay_refund (razorpay_refund_id),
   CONSTRAINT fk_travel_bookings_user FOREIGN KEY (user_id) REFERENCES users(user_id)
     ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
@@ -278,9 +323,11 @@ CREATE TABLE IF NOT EXISTS payments (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (payment_id),
   UNIQUE KEY uq_payments_provider_payment (provider, provider_payment_id),
+  KEY idx_payments_provider_order (provider, provider_order_id),
   KEY idx_payments_booking (booking_id),
   KEY idx_payments_travel_booking (travel_booking_id),
-  CONSTRAINT chk_payment_parent CHECK ((booking_id IS NOT NULL) + (travel_booking_id IS NOT NULL) = 1),
+  -- Note: MySQL 8 forbids CHECK constraints on FK columns with ON UPDATE CASCADE;
+  -- exclusivity between booking_id and travel_booking_id is enforced in application transactions.
   CONSTRAINT fk_payments_booking FOREIGN KEY (booking_id) REFERENCES bookings(booking_id)
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_payments_travel_booking FOREIGN KEY (travel_booking_id) REFERENCES travel_bookings(travel_booking_id)

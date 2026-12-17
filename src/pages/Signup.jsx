@@ -48,10 +48,10 @@ function Signup() {
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data.success) {
-        throw new Error(data.message || "Signup failed.");
+        throw new Error(data.message || `Signup failed (${response.status}).`);
       }
 
       navigate("/login", {

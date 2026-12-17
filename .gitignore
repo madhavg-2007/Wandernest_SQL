@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 .env
 .env.local
+# Temporary backup files
+*.backup*
+*.before-*

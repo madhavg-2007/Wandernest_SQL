@@ -1,9 +1,10 @@
 const express = require('express');
 const PDFDocument = require('pdfkit');
 
-const Booking = require('../models/Booking');
-const Travel = require('../models/TravelBooking');
 const auth = require('../middleware/authMiddleware');
+const { validId } = require('../services/paymentRecords');
+const { getOwnedBooking } = require('./bookings');
+const { getOwnedTravelBooking } = require('./travel');
 
 const router = express.Router();
 
@@ -822,6 +823,7 @@ function drawCancellation(doc, booking, type) {
 router.get('/:type/:id/:document', auth, async (req, res, next) => {
   try {
     const { type, id, document } = req.params;
+    const userId = req.user?.id;
 
     if (
       !['booking', 'travel'].includes(type) ||
@@ -832,12 +834,16 @@ router.get('/:type/:id/:document', auth, async (req, res, next) => {
       });
     }
 
-    const Model = type === 'booking' ? Booking : Travel;
+    if (!validId(id) || !validId(userId)) {
+      return res.status(400).json({
+        message: 'Invalid booking or session'
+      });
+    }
 
-    const booking = await Model.findOne({
-      _id: id,
-      user: req.user.id
-    }).lean();
+    const booking =
+      type === 'booking'
+        ? await getOwnedBooking(id, userId)
+        : await getOwnedTravelBooking(id, userId);
 
     if (!booking) {
       return res.status(404).json({

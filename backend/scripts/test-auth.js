@@ -1,5 +1,14 @@
+require("dotenv").config({
+  path: require("path").resolve(__dirname, "../.env"),
+});
+process.env.NODE_ENV = "test";
 
-require("dotenv").config();
+if (process.env.DB_NAME !== "wandernest_test") {
+  throw new Error(
+    `Auth tests blocked: expected database "wandernest_test", ` +
+    `but received "${process.env.DB_NAME}".`
+  );
+}
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
