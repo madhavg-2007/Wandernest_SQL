@@ -12,6 +12,7 @@ if (missingEnv.length) {
 }
 
 const isIntegrationTest = process.env.NODE_ENV === 'test';
+const isProduction = process.env.NODE_ENV === 'production';
 
 if (
   isIntegrationTest &&
@@ -38,6 +39,37 @@ if (publicKeyPath) {
   }
 }
 
+// TiDB Cloud SSL/TLS CA certificate.
+// Supports either a certificate provided through an environment variable
+// or a certificate file path.
+let sslCa = null;
+
+if (process.env.MYSQL_SSL_CA) {
+  sslCa = process.env.MYSQL_SSL_CA.replace(/\\n/g, '\n');
+} else if (process.env.MYSQL_SSL_CA_PATH) {
+  try {
+    sslCa = fs.readFileSync(process.env.MYSQL_SSL_CA_PATH);
+  } catch {
+    throw new Error(
+      'Configured MySQL SSL CA certificate cannot be read.'
+    );
+  }
+}
+
+// Require verified TLS in production.
+if (isProduction && !sslCa) {
+  throw new Error(
+    'Production database connection requires MYSQL_SSL_CA or MYSQL_SSL_CA_PATH.'
+  );
+}
+
+const sslConfig = sslCa
+  ? {
+      ca: sslCa,
+      rejectUnauthorized: true,
+    }
+  : undefined;
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 3306),
@@ -46,6 +78,7 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME,
 
   ...(serverPublicKey ? { serverPublicKey } : {}),
+  ...(sslConfig ? { ssl: sslConfig } : {}),
 
   waitForConnections: true,
   connectionLimit: 10,
